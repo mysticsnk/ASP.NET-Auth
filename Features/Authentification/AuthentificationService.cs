@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Notes_App.Features.Authorization;
 using Notes_App.Features.Users;
 
@@ -11,7 +12,8 @@ public class AuthentificationService
         
         var userService = AppState.App.Services.GetRequiredService<UserService>();
         var user = userService.Authenticate(request?.Username, request?.Password);
-        return user is null ? Results.Unauthorized() : Results.Ok(authorizationService.CreateTokenPair(user));
+        var options = AppState.App.Services.GetRequiredService<IOptions<JwtOptions>>();
+        return user is null ? Results.Unauthorized() : Results.Ok(authorizationService.CreateTokenPair(user, options));
     }
     
     

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.Options;
 using Notes_App.Features.JwtTokens;
 using Notes_App.Features.Users;
 
@@ -23,16 +24,17 @@ public class AuthorizationService
             return Results.Unauthorized();
 
         var user = userService.GetById(session.UserId);
-        return user is null ? Results.Unauthorized() : Results.Ok(CreateTokenPair(user));
+        var options = AppState.App.Services.GetRequiredService<IOptions<JwtOptions>>();
+        return user is null ? Results.Unauthorized() : Results.Ok(CreateTokenPair(user, options));
     }
 
-    public TokenPair CreateTokenPair(User user)
+    public TokenPair CreateTokenPair(User user, IOptions<JwtOptions> options)
     {
         var tokenService = AppState.App.Services.GetRequiredService<JwtTokenService>();
         
         var now = DateTimeOffset.UtcNow;
         var accessExpiresAt = now.AddMinutes(2);
-        var accessToken = tokenService.Create(user.Id, user.Username, AppState.Issuer, AppState.SigningKey, now, accessExpiresAt);
+        var accessToken = tokenService.Create(user.Id, user.Username, options.Value.Issuer, AppState.SigningKey, now, accessExpiresAt);
 
         foreach (var entry in RefreshSessions)
         {

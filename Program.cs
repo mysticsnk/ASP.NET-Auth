@@ -15,17 +15,21 @@ using Notes_App.Features.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var issuer = builder.Configuration["Jwt:Issuer"];
-AppState.Issuer = issuer;
-var secret = builder.Configuration["Jwt:SecretKey"];
-AppState.JwtSecret = secret;
+var jwtOptions = builder.Configuration
+    .GetSection("JwtOptions")
+    .Get<JwtOptions>()
+    ?? throw new InvalidOperationException("Configuration not found.");
 
-if (string.IsNullOrWhiteSpace(issuer))
+builder.Services.Configure<JwtOptions>(
+    builder.Configuration.GetSection("JwtOptions"));
+
+
+if (string.IsNullOrWhiteSpace(jwtOptions.Issuer))
     throw new InvalidOperationException("Configuration value 'Jwt:Issuer' is required.");
-if (string.IsNullOrWhiteSpace(secret) || Encoding.UTF8.GetByteCount(secret) < 32)
+if (string.IsNullOrWhiteSpace(jwtOptions.Secret) || Encoding.UTF8.GetByteCount(jwtOptions.Secret) < 32)
     throw new InvalidOperationException("'Jwt:SecretKey' must contain at least 32 UTF-8 bytes.");
 
-var signingKey = Encoding.UTF8.GetBytes(secret);
+var signingKey = Encoding.UTF8.GetBytes(jwtOptions.Secret);
 AppState.SigningKey = signingKey;
 
 builder.Services.AddSingleton<UserService>();
@@ -41,7 +45,7 @@ builder.Services
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = issuer,
+            ValidIssuer = jwtOptions.Issuer,
             ValidateAudience = false,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(signingKey),
